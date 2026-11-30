@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Browser - Persistent Sessions</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f0f1a;
+            color: #fff;
+            min-height: 100vh;
+        }
+        
+        .container { max-width: 1400px; margin: 0 auto; padding: 15px; }
+        
+        .header { text-align: center; padding: 20px 0; }
+        .header h1 {
+            font-size: 2em;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .control-panel {
+            background: #1a1a2e;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border: 1px solid #2a2a4a;
+        }
+        
+        .input-group { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+        
+        input[type="text"] {
+            flex: 1;
+            min-width: 200px;
+            padding: 10px 15px;
+            background: #0f0f1a;
+            border: 2px solid #2a2a4a;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+        }
+        
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+        
+        .btn-launch { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
+        .btn-launch:hover { transform: translateY(-1px); }
+        .btn-stop { background: #e74c3c; color: white; }
+        .btn-open { background: #2ecc71; color: white; }
+        .btn-copy { background: #f39c12; color: white; }
+        .btn-fullscreen { background: #3498db; color: white; }
+        
+        .vnc-url-box {
+            background: #1a2a1a;
+            border: 2px solid #2ecc71;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        
+        .vnc-url-box .url {
+            background: #0a1a0a;
+            padding: 10px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 13px;
+            word-break: break-all;
+            color: #2ecc71;
+            margin: 10px 0;
+        }
+        
+        .vnc-url-box .note {
+            font-size: 12px;
+            color: #888;
+            margin-top: 5px;
+        }
+        
+        .browser-frame {
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid #2a2a4a;
+            height: 75vh;
+            position: relative;
+        }
+        
+        .browser-frame iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+        }
+        
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #666;
+            background: #1a1a2e;
+        }
+        
+        .empty-state .icon { font-size: 64px; margin-bottom: 20px; }
+        
+        .status-bar {
+            background: #1a1a2e;
+            border-radius: 8px;
+            padding: 10px 15px;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 13px;
+            border: 1px solid #2a2a4a;
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+            background: #666;
+        }
+        
+        .status-dot.active { background: #2ecc71; box-shadow: 0 0 8px #2ecc71; }
+        
+        .tips {
+            background: #1a1a2e;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 10px;
+            border: 1px solid #2a2a4a;
+            font-size: 12px;
+            color: #888;
+        }
+        
+        .tips strong { color: #667eea; }
+        
+        @media (max-width: 768px) {
+            .input-group { flex-direction: column; }
+            .btn { width: 100%; }
+            .browser-frame { height: 60vh; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>☁️ Cloud Browser</h1>
+            <p style="color:#888;">Persistent browser sessions • Access from anywhere</p>
+        </div>
+        
+        <div class="control-panel">
+            <div class="input-group">
+                <input type="text" id="profileName" placeholder="Profile name (e.g., myWork)" value="demo">
+                <button class="btn btn-launch" onclick="launchBrowser()">🚀 Launch</button>
+            </div>
+            <div class="input-group">
+                <button class="btn btn-stop" onclick="stopBrowser()">⏹ Stop</button>
+                <button class="btn btn-open" onclick="openVNC()">🔗 Open in New Tab</button>
+                <button class="btn btn-fullscreen" onclick="toggleFullscreen()">📺 Fullscreen</button>
+                <button class="btn btn-copy" onclick="copyVNCUrl()">📋 Copy URL</button>
+            </div>
+        </div>
+        
+        <!-- VNC URL Display -->
+        <div class="vnc-url-box" id="vncUrlBox">
+            <strong>✅ Browser Ready!</strong>
+            <div class="url" id="vncUrlText"></div>
+            <div class="note">
+                ⚠️ Self-signed certificate - Click <strong>"Advanced" → "Proceed"</strong> to continue<br>
+                👤 Username: <strong>kasm_user</strong> | 🔑 Password: <strong>browser123</strong>
+            </div>
+        </div>
+        
+        <!-- Browser Iframe -->
+        <div class="browser-frame" id="browserFrame">
+            <div class="empty-state" id="emptyState">
+                <div class="icon">🌐</div>
+                <h3>No browser running</h3>
+                <p>Enter profile name & click Launch</p>
+            </div>
+            <iframe id="browserIframe" style="display:none;" 
+                    allow="camera; microphone; clipboard-read; clipboard-write;">
+            </iframe>
+        </div>
+        
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <span><span class="status-dot" id="statusDot"></span> <strong id="statusText">Idle</strong></span>
+            <span>👤 <strong id="currentProfile">-</strong></span>
+            <span>🔌 Port: <strong id="currentPort">-</strong></span>
+            <span>🌐 IP: <strong id="currentIP">-</strong></span>
+        </div>
+        
+        <!-- Tips -->
+        <div class="tips">
+            <strong>💡 Tips:</strong><br>
+            • <strong>Certificate Warning?</strong> "Advanced" → "Proceed to site"<br>
+            • <strong>Lag?</strong> Click 📺 Fullscreen button for better performance<br>
+            • <strong>Cursor stuck?</strong> Press <strong>Ctrl+Alt+Shift</strong> to release<br>
+            • <strong>Not working on other machine?</strong> Make sure port forwarding is set for VNC port
+        </div>
+    </div>
+    
+    <script>
+        let currentSession = null;
+        
+        async function launchBrowser() {
+            const profileName = document.getElementById('profileName').value.trim();
+            if (!profileName) return alert('Enter profile name');
+            
+            const btn = document.querySelector('.btn-launch');
+            btn.textContent = '⏳ Launching...';
+            btn.disabled = true;
+            
+            try {
+                const response = await fetch('/api/browser/launch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ profileName })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // Save session
+                    currentSession = data;
+                    
+                    // Show VNC URL
+                    document.getElementById('vncUrlText').textContent = data.vncUrl;
+                    document.getElementById('vncUrlBox').style.display = 'block';
+                    
+                    // Load iframe
+                    const iframe = document.getElementById('browserIframe');
+                    iframe.src = data.vncUrl;
+                    iframe.style.display = 'block';
+                    document.getElementById('emptyState').style.display = 'none';
+                    
+                    // Update status
+                    document.getElementById('statusDot').className = 'status-dot active';
+                    document.getElementById('statusText').textContent = 'Running';
+                    document.getElementById('currentProfile').textContent = profileName;
+                    document.getElementById('currentPort').textContent = data.vncPort;
+                    document.getElementById('currentIP').textContent = data.ip;
+                    
+                } else {
+                    alert('Error: ' + (data.error || 'Unknown error'));
+                }
+            } catch (err) {
+                alert('Connection failed: ' + err.message);
+            } finally {
+                btn.textContent = '🚀 Launch';
+                btn.disabled = false;
+            }
+        }
+        
+        async function stopBrowser() {
+            const profileName = document.getElementById('profileName').value.trim();
+            if (!profileName) return;
+            
+            try {
+                await fetch('/api/browser/stop', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ profileName })
+                });
+                
+                // Reset UI
+                document.getElementById('browserIframe').src = '';
+                document.getElementById('browserIframe').style.display = 'none';
+                document.getElementById('emptyState').style.display = 'flex';
+                document.getElementById('vncUrlBox').style.display = 'none';
+                document.getElementById('statusDot').className = 'status-dot';
+                document.getElementById('statusText').textContent = 'Stopped';
+                document.getElementById('currentPort').textContent = '-';
+                currentSession = null;
+                
+            } catch (err) {
+                alert('Error: ' + err.message);
+            }
+        }
+        
+        function openVNC() {
+            if (currentSession && currentSession.vncUrl) {
+                window.open(currentSession.vncUrl, '_blank');
+            } else {
+                alert('Launch browser first!');
+            }
+        }
+        
+        function copyVNCUrl() {
+            if (currentSession && currentSession.vncUrl) {
+                navigator.clipboard.writeText(currentSession.vncUrl);
+                alert('✅ VNC URL copied!\n\n' + currentSession.vncUrl);
+            } else {
+                alert('Launch browser first!');
+            }
+        }
+        
+        function toggleFullscreen() {
+            const iframe = document.getElementById('browserFrame');
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            } else {
+                iframe.requestFullscreen();
+            }
+        }
+        
+        // Enter key to launch
+        document.getElementById('profileName').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') launchBrowser();
+        });
+    </script>
+</body>
+</html>
+
+

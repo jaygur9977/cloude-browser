@@ -1,0 +1,17 @@
+{
+  "name": "persistent-browser",
+  "version": "1.0.0",
+  "description": "Cloud browser with persistent sessions",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dockerode": "^4.0.12",
+    "express": "^4.22.2",
+    "uuid": "^14.0.0"
+  }
+}

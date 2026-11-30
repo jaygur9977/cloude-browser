@@ -1,0 +1,22 @@
+services:
+  server:
+    image: node:18-alpine
+    container_name: browser-manager
+    working_dir: /app
+    volumes:
+      - ./:/app
+      - ./profiles:/data/profiles
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports:
+      - "0.0.0.0:3000:3000"
+    command: sh -c "npm install && node server.js"
+    restart: unless-stopped
+    environment:
+      - PORT=3000
+      - PROFILE_DIR=/data/profiles
+      - DOMAIN=172.26.54.166
+
+volumes:
+  profiles_data:
+
+
